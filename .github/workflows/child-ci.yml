@@ -40,11 +40,25 @@ jobs:
           fi
 
       - name: Lint
-        run: pnpm run lint --if-present
+        run: |
+          if node -e "process.exit(require('./package.json').scripts?.lint ? 0 : 1)"; then
+            pnpm run lint
+          else
+            echo "No lint script; skipping."
+          fi
 
       - name: Test
-        run: pnpm run test --if-present
+        run: |
+          if node -e "process.exit(require('./package.json').scripts?.test ? 0 : 1)"; then
+            pnpm run test
+          else
+            echo "No test script; skipping."
+          fi
 
       - name: Build
-        run: pnpm run build --if-present
-
+        run: |
+          if node -e "process.exit(require('./package.json').scripts?.build ? 0 : 1)"; then
+            pnpm run build
+          else
+            echo "No build script; skipping."
+          fi
