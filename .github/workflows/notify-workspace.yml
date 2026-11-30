@@ -1,0 +1,54 @@
+name: Notify workspace after RelGeo Child CI
+
+on:
+  workflow_run:
+    workflows: [RelGeo Child CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    if: >-
+      ${{
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.full_name == 'relgeo/cli'
+      }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create app token for workspace dispatch
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.RELGeo_AUTOMATION_APP_ID }}
+          private-key: ${{ secrets.RELGeo_AUTOMATION_PRIVATE_KEY }}
+          owner: relgeo
+          repositories: workspace
+          permission-contents: write
+
+      - name: Dispatch completed successful CI run
+        uses: actions/github-script@v8
+        with:
+          github-token: ${{ steps.app-token.outputs.token }}
+          script: |
+            const run = context.payload.workflow_run;
+            await github.rest.repos.createDispatchEvent({
+              owner: 'relgeo',
+              repo: 'workspace',
+              event_type: 'submodule_ci_succeeded',
+              client_payload: {
+                submodule: 'cli',
+                repository: 'relgeo/cli',
+                path: 'cli',
+                sha: run.head_sha,
+                run_id: String(run.id),
+                run_url: run.html_url,
+                workflow: '.github/workflows/child-ci.yml',
+                branch: 'refs/heads/main'
+              }
+            });
+
