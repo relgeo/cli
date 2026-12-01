@@ -134,7 +134,10 @@ Option penting yang saat ini tersedia:
 4. `--profile <name>` untuk memilih profile dokumen
 5. `-p, --param <key=value...>` untuk parameter override
 6. `-s, --sheet <id>` untuk memilih sheet target saat export SVG
-7. `--view <id>` untuk memilih view di dalam sheet saat export SVG
+7. `--view <id>` untuk memilih view saat export SVG; view yang berada tepat di
+   satu sheet memilih sheet tersebut otomatis, sedangkan view tanpa placement
+   dirender sebagai explicit-view presentation dan id yang tidak cocok fallback
+   ke whole-scene memakai `scene.scale` tepat satu kali
 8. `--diagnostics <mode>` untuk memilih `human` atau `json`
 9. `--no-color` untuk mematikan styling terminal
 10. `--config <path>` untuk memilih config JSON secara eksplisit

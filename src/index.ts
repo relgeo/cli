@@ -473,19 +473,10 @@ function validateDocumentOptions(
     );
   }
 
-  if (options.view && !document.views?.[options.view]) {
-    throw new CliError(
-      `Unknown view "${options.view}"`,
-      CLI_EXIT_CODES.usage,
-      "UNKNOWN_VIEW",
-      { path: "view" },
-    );
-  }
-
   return { document, format, unit, overrides };
 }
 
-function selectSvgView(scene: any, sheetId: string | undefined, viewId: string | undefined): { scene: any; sheetId?: string } {
+function selectSvgView(scene: any, sheetId: string | undefined, viewId: string | undefined): { scene: any; sheetId?: string; viewId?: string } {
   if (!viewId) return { scene, sheetId };
 
   const sheets = scene.sheets ?? {};
@@ -501,10 +492,7 @@ function selectSvgView(scene: any, sheetId: string | undefined, viewId: string |
         path: "view",
       });
     }
-    throw new CliError(`View "${viewId}" is not placed on a sheet`, CLI_EXIT_CODES.usage, "VIEW_NOT_ON_SHEET", {
-      phase: "validate",
-      path: "view",
-    });
+    return { scene, viewId };
   }
 
   const sheet = sheets[selectedSheetId];
@@ -851,12 +839,16 @@ compileCommand.action(async (file: string | undefined, options: CommandOptions &
       targetUnit: validated.unit,
       profile: resolved.options.profile,
       overrides: validated.overrides,
+      viewId: resolved.options.view,
     });
 
     let outputData: string;
     if (validated.format === "svg") {
       const selection = selectSvgView(scene, resolved.options.sheet, resolved.options.view);
-      outputData = renderToSVG(selection.scene, { sheetId: selection.sheetId });
+      outputData = renderToSVG(selection.scene, {
+        sheetId: selection.sheetId,
+        viewId: selection.viewId,
+      });
     } else if (validated.format === "graph") {
       const graph = getDependencyGraph(validated.document.objects ?? {});
       outputData = JSON.stringify(graph, null, 2);

@@ -442,7 +442,7 @@ objects:
     expect(await fs.pathExists(outputPath)).toBe(false);
   });
 
-  it("selects a view within its sheet and rejects invalid view intent", async () => {
+  it("selects sheet views and falls back to whole-scene rendering for unmatched views", async () => {
     const fixturePath = path.resolve(packageDir, "../fixtures/reference/09-multi-sheet-title-block.yaml");
     const selected = await runCli(["compile", fixturePath, "-f", "svg", "--view", "detail", "--no-color"]);
     expect(selected.stdout).toContain("Viewport: detail");
@@ -450,8 +450,26 @@ objects:
 
     await expect(runCli(["compile", fixturePath, "-f", "svg", "--sheet", "sheetA", "--view", "detail"]))
       .rejects.toMatchObject({ code: 4, stderr: expect.stringContaining("[VIEW_NOT_ON_SHEET]") });
-    await expect(runCli(["compile", fixturePath, "-f", "svg", "--view", "missing"]))
-      .rejects.toMatchObject({ code: 2, stderr: expect.stringContaining("[UNKNOWN_VIEW]") });
+    const fallback = await runCli(["compile", fixturePath, "-f", "svg", "--view", "missing", "--no-color"]);
+    expect(fallback.stdout).toContain("<svg");
+    expect(fallback.stdout).not.toContain("Viewport:");
+
+    const directViewPath = await makeTempFile("direct-view.yaml", `version: 0.5
+scene:
+  scale: "1:4"
+objects:
+  panel:
+    type: rect
+    size: [100, 50]
+views:
+  detail:
+    target: panel
+    scale: "2:1"
+`);
+    const direct = await runCli(["compile", directViewPath, "-f", "svg", "--view", "detail", "--no-color"]);
+    expect(direct.stdout).toContain("scale(2)");
+    expect(direct.stdout).not.toContain("scale(0.25)");
+    expect(direct.stdout).not.toContain("Viewport:");
     await expect(runCli(["compile", fixturePath, "--format", "json", "--view", "detail"]))
       .rejects.toMatchObject({ code: 2, stderr: expect.stringContaining("[VIEW_FORMAT_MISMATCH]") });
   });

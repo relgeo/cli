@@ -118,8 +118,10 @@ Select a sheet when the document defines `sheets:`.
 pnpm relgeo compile design.yaml -f svg --sheet A4-01
 ```
 
-Select a view within a sheet with `--view`. If exactly one sheet contains the
-view, the CLI selects that sheet automatically; otherwise pass `--sheet` too.
+Select a view with `--view`. If exactly one sheet contains the view, the CLI
+selects that sheet automatically; otherwise the view is rendered directly as
+an explicit-view presentation. An unmatched view id falls back to whole-scene
+mode and uses `scene.scale` once.
 
 ```bash
 pnpm relgeo compile design.yaml -f svg --sheet A4-01 --view front
