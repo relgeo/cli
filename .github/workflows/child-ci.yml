@@ -32,16 +32,27 @@ jobs:
 
       - name: Resolve coordinated PR source graph
         if: >-
-          github.event_name == 'pull_request' &&
-          github.event.pull_request.head.repo.full_name == github.repository &&
-          startsWith(github.head_ref, 'codex/')
+          (github.event_name == 'pull_request' &&
+           github.event.pull_request.head.repo.full_name == github.repository &&
+           startsWith(github.head_ref, 'codex/')) ||
+          (github.event_name == 'push' && github.ref == 'refs/heads/main')
         env:
           GH_TOKEN: ${{ github.token }}
-          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
+          head_ref="${GITHUB_HEAD_REF:-}"
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            head_ref=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$CANDIDATE_SHA/pulls" \
+              --jq ".[] | select(.head.repo.full_name == \"$GITHUB_REPOSITORY\" and .base.ref == \"main\" and (.head.ref | startswith(\"codex/\"))) | .head.ref" | sort -u)
+          fi
+          if [ -z "$head_ref" ]; then
+            echo "No coordinated child branch; using the accepted workspace graph."
+            exit 0
+          fi
+          [[ "$head_ref" != *$'\n'* ]] || { echo "Ambiguous child PR" >&2; exit 1; }
           root_sha=$(gh api --paginate --method GET repos/relgeo/workspace/pulls \
-            -f state=open -f "head=relgeo:$GITHUB_HEAD_REF" \
+            -f state=open -f "head=relgeo:$head_ref" \
             --jq '.[] | select(.head.repo.full_name == "relgeo/workspace") | .head.sha')
           if [ -z "$root_sha" ]; then
             echo "No matching workspace PR; using the accepted workspace graph."
@@ -57,8 +68,17 @@ jobs:
             git -C workspace submodule update --init --recursive
             exit 0
           fi
-          (cd workspace && node scripts/prepare-coordinated-pr-graph.mjs --apply-temporary)
           child=${GITHUB_REPOSITORY#*/}
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            pinned=$(git -C "workspace/$child" rev-parse HEAD)
+            git -C "workspace/$child" fetch --no-tags origin "$CANDIDATE_SHA"
+            if ! git -C "workspace/$child" merge-base --is-ancestor "$pinned" "$CANDIDATE_SHA" &&
+               ! git -C "workspace/$child" diff --quiet "$pinned" "$CANDIDATE_SHA" --; then
+              echo "Main does not contain the coordinated child candidate." >&2
+              exit 1
+            fi
+          fi
+          (cd workspace && node scripts/prepare-coordinated-pr-graph.mjs --apply-temporary)
           actual=$(git -C "workspace/$child" rev-parse HEAD)
           [ "$actual" = "$CANDIDATE_SHA" ] || { echo "PR head changed; rerun against the latest revision." >&2; exit 1; }
       - name: Check out the exact child candidate
@@ -117,7 +137,12 @@ jobs:
         run: |
           echo "Workspace baseline: $(git rev-parse HEAD)"
           echo "Child candidate: ${{ github.event.pull_request.head.sha || github.sha }}"
-          pnpm install --frozen-lockfile
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            # The accepted root lock may predate this main commit.
+            pnpm install --no-frozen-lockfile
+          else
+            pnpm install --frozen-lockfile
+          fi
 
       - name: Build workspace geometry dependency
         working-directory: workspace
