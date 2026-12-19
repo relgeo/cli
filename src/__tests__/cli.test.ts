@@ -85,6 +85,17 @@ afterEach(async () => {
 });
 
 describe("@relgeo/cli smoke surface", () => {
+  it("checks and exports a sweep with an interior hole", async () => {
+    const filePath = await makeTempFile("sweep.yaml", `version: 0.5
+objects:
+  room: { type: rect, size: [100, 80] }
+  wall: { type: sweep, of: room, width: 4, side: center, result: { mode: single } }`);
+    const checked = await runCli(["check", filePath]);
+    const compiled = await runCli(["compile", filePath, "--format", "svg", "--no-color"]);
+    expect(checked.stdout).toContain("OK");
+    expect(compiled.stdout).toContain('fill-rule="evenodd"');
+  });
+
   it("shows the aligned CLI version banner", async () => {
     const { stdout } = await runCli(["--version"]);
 
