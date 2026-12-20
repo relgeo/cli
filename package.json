@@ -1,6 +1,6 @@
 {
   "name": "@relgeo/cli",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "description": "CLI tool for RelGeo engine",
   "homepage": "https://relgeo.github.io/",
   "repository": {
@@ -36,8 +36,8 @@
   },
   "packageManager": "pnpm@10.33.3",
   "dependencies": {
-    "@relgeo/core": "^0.5.5",
-    "@relgeo/renderer-svg": "^0.5.4",
+    "@relgeo/core": "^0.5.6",
+    "@relgeo/renderer-svg": "^0.5.5",
     "commander": "^13.1.0",
     "chalk": "^5.4.1",
     "fs-extra": "^11.3.0"
